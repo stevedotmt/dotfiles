@@ -2,8 +2,8 @@
  * Auto-session-name
  *
  * Names unnamed sessions after the first agent run, then re-checks the title
- * every RETITLE_EVERY user prompts and replaces it only when the session's
- * focus has clearly changed. Titles are sentence case and come from a fast,
+ * every RETITLE_EVERY user prompts against the session's full prompt history
+ * and replaces it only when the session's main focus has clearly changed. Titles are sentence case and come from a fast,
  * cheap model. Pi shows the session name in the footer natively.
  *
  * A name set with /name is never touched: the extension records the last name
@@ -25,8 +25,8 @@ const CANDIDATES: Array<[provider: string, id: string]> = [
 ];
 
 const RETITLE_EVERY = 5;
-const RECENT_REQUESTS = 4;
-const MAX_REQUEST_CHARS = 600;
+const MAX_REQUEST_CHARS = 300;
+const MAX_HISTORY_CHARS = 12_000;
 const MAX_NAME_LENGTH = 60;
 const REQUEST_TIMEOUT_MS = 10_000;
 const ENTRY_TYPE = "auto-session-name";
@@ -45,7 +45,9 @@ Rules:
 - Describe the task, starting with a verb or noun phrase. Do not mention "the user" or "session".
 - No quotes, trailing punctuation, markdown, or emoji.
 
-When a <current_title> and <recent_requests> are given: if the current title still describes what the recent requests are working on, reply with it exactly, unchanged. If the recent requests are about a different task, write a new title for that task.
+<requests> lists every request in the session, oldest first. Title the session as a whole: its main task or goal, not just the latest request. Follow-ups, sub-steps, and brief detours in service of the same goal do not change the title.
+
+When a <current_title> is given: if it still describes the session as a whole, reply with it exactly, unchanged. Write a new title only when the session's main focus has clearly moved to a different task.
 
 Examples:
 Request: can you help me figure out why the hzdb operator keeps crashlooping on us-east-3
@@ -102,14 +104,28 @@ function readBranch(ctx: ExtensionContext): { prompts: string[]; last?: AutoName
 	return { prompts, last };
 }
 
+/**
+ * Every prompt, numbered and clipped. Past MAX_HISTORY_CHARS, keeps the first
+ * prompt (it usually states the goal) and as many of the newest as fit.
+ */
+function historyLines(prompts: string[]): string[] {
+	const lines = prompts.map((p, i) => `${i + 1}. ${p.replace(/\s+/g, " ").slice(0, MAX_REQUEST_CHARS)}`);
+	const size = (ls: string[]) => ls.reduce((n, l) => n + l.length + 1, 0);
+	if (size(lines) <= MAX_HISTORY_CHARS) return lines;
+
+	let budget = MAX_HISTORY_CHARS - lines[0].length - 64;
+	const tail: string[] = [];
+	for (let i = lines.length - 1; i > 0 && lines[i].length + 1 <= budget; i--) {
+		budget -= lines[i].length + 1;
+		tail.unshift(lines[i]);
+	}
+	const omitted = lines.length - 1 - tail.length;
+	return [lines[0], `[${omitted} requests omitted]`, ...tail];
+}
+
 function buildRequest(prompts: string[], currentTitle: string | undefined): string {
-	const clip = (s: string) => s.slice(0, MAX_REQUEST_CHARS);
-	if (!currentTitle) return `<request>\n${clip(prompts[0])}\n</request>`;
-	const recent = prompts.slice(-RECENT_REQUESTS);
-	return [
-		`<current_title>${currentTitle}</current_title>`,
-		`<recent_requests>\n${recent.map((p) => `- ${clip(p).replace(/\n+/g, " ")}`).join("\n")}\n</recent_requests>`,
-	].join("\n");
+	const requests = `<requests>\n${historyLines(prompts).join("\n")}\n</requests>`;
+	return currentTitle ? `<current_title>${currentTitle}</current_title>\n${requests}` : requests;
 }
 
 async function generateName(ctx: ExtensionContext, request: string, signal: AbortSignal): Promise<string | undefined> {
