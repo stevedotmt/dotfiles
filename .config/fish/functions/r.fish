@@ -65,12 +65,6 @@ function r
         or return 1
         set target (printf '%s' "$created" | jq -er '.session_id')
         or return 1
-        set -l vim_block (printf '%s' "$created" | jq -er '.initial_windows[0].block_ids[0]')
-
-        rex send -s "$target" -b "$vim_block" vim
-        rex send-key -s "$target" -b "$vim_block" enter
-
-        rex window new -s "$target" -c "$dir" --focus=false >/dev/null
 
         set -l agent (rex window new -s "$target" -c "$dir" --json)
         set -l agent_block (printf '%s' "$agent" | jq -er '.block_ids[0]')
