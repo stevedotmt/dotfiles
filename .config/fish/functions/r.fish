@@ -26,23 +26,18 @@ function r
         return
     end
 
-    set -l dir
     switch "$argv[1]"
         case ''
-            set dir (zoxide query -i); or return
+            set -f dir (zoxide query -i); or return
         case .
-            set dir $PWD
+            set -f dir $PWD
         case '*'
-            set dir (zoxide query -- $argv[1]); or return
+            set -f dir (zoxide query -- $argv[1]); or return
     end
 
     set -l name (path basename $dir)
     set -l target (rex ls --json | jq -r --arg n $name 'first(.sessions[] | select(.label == $n) | .session_id) // empty')
-
-    if test -z "$target"
-        set target (rex new $name -c $dir --json | jq -er '.session_id'); or return
-        rex window new -s $target -c $dir -- fish -C pi >/dev/null
-    end
+    test -n "$target"; or set target (rex new $name -c $dir --json -- fish -C pi | jq -er '.session_id'); or return
 
     rex do session.select session_id=$target; or return
 
