@@ -3,7 +3,9 @@
   "defaultModel": "claude-opus-5-5",
   "defaultThinkingLevel": "high",
   "quietStartup": true,
-  "defaultTools": ["+codemode"],
+  "defaultTools": [
+    "+codemode"
+  ],
   "packages": [
     "npm:pi-web-access",
     "npm:@plannotator/pi-extension",
@@ -17,10 +19,12 @@
   "hideThinkingBlock": true,
   "httpIdleTimeoutMs": 60000,
   "deviceId": "e40f6392-41b0-42e5-9053-2a13d7f3b387",
-  "lastChangelogVersion": "1.7.0",
+  "lastChangelogVersion": "1.8.0",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
   },
-  "npmCommand": ["/Users/steve/.pi/agent/scripts/npm-min-release-age"]
+  "npmCommand": [
+    "/Users/steve/.pi/agent/scripts/npm-min-release-age"
+  ]
 }
