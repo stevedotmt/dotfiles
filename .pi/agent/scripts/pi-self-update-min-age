@@ -1,0 +1,74 @@
+#!/usr/bin/env bash
+# Self-update for pi's `selfUpdateCommand` setting: installs the newest Pi release
+# older than npm's min-release-age into the managed install layout, instead of
+# pi.dev's latest (which the Socket firewall rejects until it is old enough).
+set -euo pipefail
+
+package="@earendil-works/pi-coding-agent"
+installer_api="${PI_INSTALLER_API_BASE:-https://pi.dev/api/installer/releases}"
+root="${PI_MANAGED_INSTALL_ROOT:-$HOME/.pi/agent/install}"
+offered="${1:-unknown}"
+
+days="$(npm config get min-release-age 2>/dev/null || true)"
+[[ "$days" =~ ^[0-9]+$ ]] || days=0
+cutoff=$(( $(date +%s) - days * 86400 ))
+
+target="$(npm view "$package" time --json | jq -r --argjson cutoff "$cutoff" '
+  def ts: sub("\\.[0-9]+Z$"; "Z") | fromdateiso8601;
+  del(.created, .modified) | to_entries[]
+  | select((.key | test("^[0-9]+\\.[0-9]+\\.[0-9]+$")) and (.value | ts <= $cutoff))
+  | .key' | sort -V | tail -n1)"
+
+if [[ -z "$target" ]]; then
+  echo "No $package release is older than $days days." >&2
+  exit 1
+fi
+
+current="$(cat "$root/current-version")"
+newest="$(printf '%s\n%s\n' "$current" "$target" | sort -V | tail -n1)"
+if [[ "$target" == "$current" || "$newest" == "$current" ]]; then
+  echo "pi $current is the newest release older than $days days (pi.dev offers $offered)."
+  exit 0
+fi
+
+echo "Installing pi $target, the newest release older than $days days (pi.dev offers $offered)."
+
+lock="$root/update.lock"
+if ! mkdir "$lock" 2>/dev/null; then
+  echo "Another managed Pi update is already running ($lock exists)." >&2
+  exit 1
+fi
+stage=""
+cleanup() {
+  [[ -n "$stage" ]] && rm -rf "$stage"
+  rmdir "$lock" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+release="$root/releases/$target"
+verify() {
+  local got
+  got="$("$1/node_modules/.bin/pi" --version)"
+  if [[ "$got" != "$target" ]]; then
+    echo "Smoke test reported pi $got, expected $target." >&2
+    exit 1
+  fi
+}
+
+if [[ ! -d "$release" ]]; then
+  mkdir -p "$root/staging" "$root/releases"
+  stage="$(mktemp -d "$root/staging/update-XXXXXX")"
+  curl -fsSL "$installer_api/$target/package.json" -o "$stage/package.json"
+  curl -fsSL "$installer_api/$target/package-lock.json" -o "$stage/package-lock.json"
+  (cd "$stage" && npm ci --ignore-scripts --omit=dev --include=optional \
+    --no-fund --no-audit --loglevel=error --progress=false)
+  verify "$stage"
+  mv "$stage" "$release"
+  stage=""
+fi
+verify "$release"
+
+tmp="$root/current-version.tmp.$$"
+printf '%s\n' "$target" > "$tmp"
+mv "$tmp" "$root/current-version"
+echo "Updated pi from $current to $target. Roll back by writing $current to $root/current-version."

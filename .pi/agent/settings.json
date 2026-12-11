@@ -26,5 +26,9 @@
   },
   "npmCommand": [
     "/Users/steve/.pi/agent/scripts/npm-min-release-age"
+  ],
+  "selfUpdateCommand": [
+    "/Users/steve/.pi/agent/scripts/pi-self-update-min-age",
+    "{version}"
   ]
 }
