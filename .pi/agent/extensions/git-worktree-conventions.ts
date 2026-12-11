@@ -19,7 +19,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, isAbsolute, join, resolve, sep } from "node:path";
+import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 
 const SUBAGENT_CONFIG = join(homedir(), ".pi/agent/extensions/subagent/config.json");
@@ -112,12 +112,22 @@ function tokenize(input: string): Token[] {
 	return tokens;
 }
 
-function repoRootFor(cwd: string): string | undefined {
+/**
+ * Root of the main checkout for the repo containing `cwd`. From a linked
+ * worktree, --show-toplevel is the worktree itself, but --git-common-dir is
+ * the main checkout's .git. Submodules keep their common dir under the
+ * superproject's .git/modules, so they fall back to --show-toplevel.
+ */
+function mainRepoRootFor(cwd: string): string | undefined {
 	try {
-		return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], {
-			encoding: "utf8",
-			stdio: ["ignore", "pipe", "ignore"],
-		}).trim();
+		const [toplevel, commonDir] = execFileSync(
+			"git",
+			["-C", cwd, "rev-parse", "--path-format=absolute", "--show-toplevel", "--git-common-dir"],
+			{ encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+		)
+			.trim()
+			.split("\n");
+		return basename(commonDir) === ".git" ? dirname(commonDir) : toplevel;
 	} catch {
 		return undefined;
 	}
@@ -216,7 +226,7 @@ function transformSegment(segment: string, cwd: string, cfg: WorktreeConfig): st
 		const expanded = expandHome(cDir);
 		repoDir = isAbsolute(expanded) ? expanded : resolve(cwd, expanded);
 	}
-	const repoRoot = repoRootFor(repoDir);
+	const repoRoot = mainRepoRootFor(repoDir);
 	if (!repoRoot) return undefined;
 	const repoName = basename(repoRoot);
 	const targetParent = join(cfg.baseDir, repoName);
