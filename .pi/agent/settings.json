@@ -1,6 +1,6 @@
 {
-  "defaultProvider": "anthropic",
-  "defaultModel": "claude-opus-5-5",
+  "defaultProvider": "google",
+  "defaultModel": "gemini-4-neon",
   "defaultThinkingLevel": "high",
   "compaction": {
     "modelOverrides": {
@@ -28,7 +28,7 @@
   "deviceId": "e40f6392-41b0-42e5-9053-2a13d7f3b387",
   "lastChangelogVersion": "1.10.0",
   "extensionChangelogVersions": {
-    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.48.0",
+    "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
   },
   "npmCommand": [
