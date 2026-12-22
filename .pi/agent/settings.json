@@ -26,7 +26,7 @@
   "hideThinkingBlock": true,
   "httpIdleTimeoutMs": 60000,
   "deviceId": "e40f6392-41b0-42e5-9053-2a13d7f3b387",
-  "lastChangelogVersion": "1.10.0",
+  "lastChangelogVersion": "1.11.0",
   "extensionChangelogVersions": {
     "{\"source\":\"npm:pi-web-access\",\"scope\":\"user\"}": "0.49.0",
     "{\"source\":\"npm:pi-subagents\",\"scope\":\"user\"}": "0.90.0"
